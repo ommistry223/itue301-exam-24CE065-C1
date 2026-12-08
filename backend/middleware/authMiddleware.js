@@ -15,7 +15,8 @@ function getJwtSecret() {
 }
 
 /**
- * Verifies the Authorization Bearer JWT and attaches safe user info to req.user.
+ * Verifies the Authorization Bearer JWT and attaches { id, role } (plus safe
+ * profile context) to req.user.
  */
 async function authGuard(req, res, next) {
   try {
@@ -46,7 +47,13 @@ async function authGuard(req, res, next) {
       });
     }
 
-    req.user = user;
+    req.user = {
+      id: user._id.toString(),
+      _id: user._id,
+      role: user.role,
+      name: user.name,
+      phone: user.phone,
+    };
     return next();
   } catch (error) {
     if (error.name === 'JsonWebTokenError' || error.name === 'TokenExpiredError') {

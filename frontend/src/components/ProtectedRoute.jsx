@@ -2,17 +2,18 @@ import { Navigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 /**
- * Guards private routes by authentication state and optional allowed roles.
+ * Protects private routes. Redirects unauthenticated users to /, and
+ * redirects unauthorized roles to their default portal (/my-appointments or /doctor).
  */
 function ProtectedRoute({ allowedRoles, children }) {
-  const { isAuthenticated, user } = useAuth();
+  const { token, role } = useAuth();
 
-  if (!isAuthenticated) {
-    return <Navigate to="/login" replace />;
+  if (!token) {
+    return <Navigate to="/" replace />;
   }
 
-  if (allowedRoles && !allowedRoles.includes(user?.role)) {
-    const fallbackPath = user?.role === 'doctor' ? '/doctor' : '/patient';
+  if (allowedRoles && !allowedRoles.includes(role)) {
+    const fallbackPath = role === 'doctor' ? '/doctor' : '/my-appointments';
     return <Navigate to={fallbackPath} replace />;
   }
 

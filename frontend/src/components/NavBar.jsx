@@ -2,15 +2,15 @@ import { Link, NavLink, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 /**
- * Role-aware navigation bar for guests, patients, and doctors.
+ * Role-aware navigation bar using React Router Links (no full-page reload).
  */
-function Navbar() {
-  const { isAuthenticated, isDoctor, isPatient, user, logout } = useAuth();
+function NavBar() {
+  const { isAuthenticated, role, user, logout } = useAuth();
   const navigate = useNavigate();
 
   function handleLogout() {
     logout();
-    navigate('/login');
+    navigate('/');
   }
 
   return (
@@ -36,15 +36,28 @@ function Navbar() {
         </Link>
 
         <nav className="nav-links" aria-label="Primary navigation">
-          <NavLink
-            to="/"
-            end
-            className={({ isActive }) =>
-              `nav-link ${isActive ? 'nav-link-active' : ''}`
-            }
-          >
-            Home
-          </NavLink>
+          {!isAuthenticated && (
+            <>
+              <NavLink
+                to="/"
+                end
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? 'nav-link-active' : ''}`
+                }
+              >
+                Sign In
+              </NavLink>
+              <NavLink
+                to="/register"
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? 'nav-link-active' : ''}`
+                }
+              >
+                Register
+              </NavLink>
+            </>
+          )}
+
           <NavLink
             to="/doctors"
             className={({ isActive }) =>
@@ -53,17 +66,29 @@ function Navbar() {
           >
             Doctors
           </NavLink>
-          {isPatient && (
-            <NavLink
-              to="/patient"
-              className={({ isActive }) =>
-                `nav-link ${isActive ? 'nav-link-active' : ''}`
-              }
-            >
-              My Dashboard
-            </NavLink>
+
+          {role === 'patient' && (
+            <>
+              <NavLink
+                to="/book"
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? 'nav-link-active' : ''}`
+                }
+              >
+                Book Appointment
+              </NavLink>
+              <NavLink
+                to="/my-appointments"
+                className={({ isActive }) =>
+                  `nav-link ${isActive ? 'nav-link-active' : ''}`
+                }
+              >
+                My Appointments
+              </NavLink>
+            </>
           )}
-          {isDoctor && (
+
+          {role === 'doctor' && (
             <NavLink
               to="/doctor"
               className={({ isActive }) =>
@@ -79,8 +104,8 @@ function Navbar() {
           {isAuthenticated ? (
             <>
               <span className="user-pill">
-                <span className="user-role-tag">{user.role}</span>
-                <span>{user.name}</span>
+                <span className="user-role-tag">{role}</span>
+                <span>{user?.name}</span>
               </span>
               <button
                 type="button"
@@ -91,14 +116,9 @@ function Navbar() {
               </button>
             </>
           ) : (
-            <>
-              <Link to="/login" className="btn btn-secondary">
-                Sign In
-              </Link>
-              <Link to="/register" className="btn btn-primary">
-                Register
-              </Link>
-            </>
+            <Link to="/register" className="btn btn-primary">
+              Register Patient
+            </Link>
           )}
         </div>
       </div>
@@ -106,4 +126,4 @@ function Navbar() {
   );
 }
 
-export default Navbar;
+export default NavBar;

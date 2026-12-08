@@ -16,7 +16,7 @@ function readStoredUser() {
 }
 
 /**
- * Provides JWT authentication state and role helpers across the application.
+ * Provides { user, token, role } plus login() and logout() across the app.
  */
 export function AuthProvider({ children }) {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || '');
@@ -55,18 +55,21 @@ export function AuthProvider({ children }) {
     setUser(null);
   }, []);
 
+  const role = user?.role || null;
+
   const value = useMemo(
     () => ({
-      token,
       user,
+      token,
+      role,
       isAuthenticated: Boolean(token && user),
-      isPatient: user?.role === 'patient',
-      isDoctor: user?.role === 'doctor',
+      isPatient: role === 'patient',
+      isDoctor: role === 'doctor',
       login,
       registerPatient,
       logout,
     }),
-    [token, user, login, registerPatient, logout]
+    [user, token, role, login, registerPatient, logout]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

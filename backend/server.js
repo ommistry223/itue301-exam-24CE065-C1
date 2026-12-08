@@ -13,7 +13,7 @@ const appointmentRoutes = require('./routes/appointmentRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
 // Register EventEmitter listeners for asynchronous appointment reminders
-require('./listeners/appointmentReminderListener');
+require('./listeners/reminderListener');
 
 // Load environment variables from backend/.env if present
 dotenv.config();

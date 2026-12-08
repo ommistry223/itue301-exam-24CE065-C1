@@ -40,22 +40,35 @@ export function getTodayDateString() {
 }
 
 /**
- * Formats an ISO date string into a readable clinic date (e.g. 15 Dec 2026).
+ * Returns true if the given HH:MM slot on the selected YYYY-MM-DD date has
+ * already passed in local time.
  */
-export function formatDisplayDate(dateValue) {
-  if (!dateValue) return '-';
-  const parsed = new Date(dateValue);
-  if (Number.isNaN(parsed.getTime())) return '-';
-  return parsed.toLocaleDateString('en-IN', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-    timeZone: 'UTC',
-  });
+export function isTimeSlotPast(dateStr, timeSlot) {
+  if (!dateStr || !timeSlot || dateStr !== getTodayDateString()) {
+    return false;
+  }
+  const [hour, minute] = timeSlot.split(':').map(Number);
+  const slotMinutes = hour * 60 + minute;
+  const now = new Date();
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  return slotMinutes <= nowMinutes;
 }
 
 /**
- * Mirrors backend fee logic for previewing video vs in-person pricing.
+ * Formats an ISO date string as DD/MM/YYYY in UTC to match appointment dates.
+ */
+export function formatDateDDMMYYYY(dateValue) {
+  if (!dateValue) return '-';
+  const parsed = new Date(dateValue);
+  if (Number.isNaN(parsed.getTime())) return '-';
+  const day = String(parsed.getUTCDate()).padStart(2, '0');
+  const month = String(parsed.getUTCMonth() + 1).padStart(2, '0');
+  const year = parsed.getUTCFullYear();
+  return `${day}/${month}/${year}`;
+}
+
+/**
+ * Computes consultation fee (80% rounded to nearest rupee for video visits).
  */
 export function calculateVisitFee(consultationFee, visitType) {
   const baseFee = Number(consultationFee) || 0;
@@ -66,21 +79,21 @@ export function calculateVisitFee(consultationFee, visitType) {
 }
 
 /**
- * Maps appointment status values to CSS badge modifiers.
+ * Maps appointment status values to CSS badge classes.
  */
 export function getStatusBadgeClass(status) {
   switch (status) {
     case 'booked':
       return 'status-pill status-pill-info';
     case 'checked-in':
-      return 'status-pill status-pill-warning';
-    case 'in-consultation':
       return 'status-pill status-pill-primary';
+    case 'in-consultation':
+      return 'status-pill status-pill-warning';
     case 'completed':
       return 'status-pill status-pill-success';
     case 'cancelled':
-      return 'status-pill status-pill-error';
+      return 'status-pill status-pill-grey';
     default:
-      return 'status-pill status-pill-warning';
+      return 'status-pill status-pill-grey';
   }
 }

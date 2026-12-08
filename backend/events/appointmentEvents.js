@@ -1,6 +1,8 @@
 const EventEmitter = require('events');
 
-// Shared event emitter for appointment lifecycle events
-const appointmentEmitter = new EventEmitter();
+/**
+ * Custom EventEmitter subclass for MediSlot appointment lifecycle events.
+ */
+class AppointmentEvents extends EventEmitter {}
 
-module.exports = appointmentEmitter;
+module.exports = new AppointmentEvents();

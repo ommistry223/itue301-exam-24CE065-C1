@@ -28,14 +28,29 @@ function parseStrictDate(dateValue) {
 }
 
 /**
- * Returns today's local calendar date normalized to UTC midnight for fair comparison.
+ * Returns today's local calendar date string (YYYY-MM-DD).
  */
-function getTodayDateUtc() {
+function getTodayDateStringLocal() {
   const now = new Date();
   const year = now.getFullYear();
   const month = String(now.getMonth() + 1).padStart(2, '0');
   const day = String(now.getDate()).padStart(2, '0');
-  return new Date(`${year}-${month}-${day}T00:00:00.000Z`);
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * Checks whether a HH:MM slot on today's date has already passed in local time.
+ */
+function isTimeSlotInPastToday(dateStr, timeSlot) {
+  if (dateStr !== getTodayDateStringLocal()) {
+    return false;
+  }
+  const [slotHour, slotMinute] = timeSlot.split(':').map(Number);
+  const slotTotalMinutes = slotHour * 60 + slotMinute;
+
+  const now = new Date();
+  const nowTotalMinutes = now.getHours() * 60 + now.getMinutes();
+  return slotTotalMinutes <= nowTotalMinutes;
 }
 
 /**
@@ -66,7 +81,9 @@ function validateAppointment(req, res, next) {
     });
   }
 
-  if (normalizedDate < getTodayDateUtc()) {
+  const dateStr = date.trim();
+  const todayUtc = new Date(`${getTodayDateStringLocal()}T00:00:00.000Z`);
+  if (normalizedDate < todayUtc) {
     return res.status(400).json({
       success: false,
       message: 'Appointment date cannot be in the past.',
@@ -77,6 +94,14 @@ function validateAppointment(req, res, next) {
     return res.status(400).json({
       success: false,
       message: `Invalid timeSlot. Allowed slots: ${ALLOWED_TIME_SLOTS.join(', ')}`,
+    });
+  }
+
+  if (isTimeSlotInPastToday(dateStr, timeSlot)) {
+    return res.status(400).json({
+      success: false,
+      message:
+        'Selected time slot has already passed for today. Please choose a future date.',
     });
   }
 

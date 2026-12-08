@@ -38,11 +38,11 @@ const appointmentSchema = new mongoose.Schema(
     },
     visitType: {
       type: String,
-      required: [true, 'Visit type is required'],
       enum: {
         values: ALLOWED_VISIT_TYPES,
         message: 'Visit type must be in-person or video',
       },
+      default: 'in-person',
     },
     fee: {
       type: Number,
@@ -64,9 +64,8 @@ const appointmentSchema = new mongoose.Schema(
 );
 
 /**
- * Partial unique index prevents two concurrent requests from booking the same
- * doctor, date, and timeSlot while still allowing cancelled appointments to
- * release the slot for another booking.
+ * Partial unique compound index prevents concurrent double booking for active
+ * appointments while automatically releasing cancelled slots.
  */
 appointmentSchema.index(
   { doctorId: 1, date: 1, timeSlot: 1 },
@@ -77,5 +76,8 @@ appointmentSchema.index(
     },
   }
 );
+
+// Compound index for listing a patient's appointments sorted newest first
+appointmentSchema.index({ patientId: 1, date: -1 });
 
 module.exports = mongoose.model('Appointment', appointmentSchema);

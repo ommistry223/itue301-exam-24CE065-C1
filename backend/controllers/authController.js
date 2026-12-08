@@ -47,13 +47,21 @@ async function registerPatient(req, res, next) {
       });
     }
 
-    const user = await User.create({
+    const trimmedPhone =
+      phone !== undefined && phone !== null ? String(phone).trim() : '';
+
+    const userPayload = {
       name: String(name).trim(),
       email: normalizedEmail,
       password,
-      phone: phone ? String(phone).trim() : '',
       role: 'patient',
-    });
+    };
+
+    if (trimmedPhone !== '') {
+      userPayload.phone = trimmedPhone;
+    }
+
+    const user = await User.create(userPayload);
 
     return res.status(201).json({
       success: true,
@@ -101,7 +109,7 @@ async function loginUser(req, res, next) {
     const token = jwt.sign(
       { id: user._id, role: user.role },
       getJwtSecret(),
-      { expiresIn: '1d' }
+      { expiresIn: '1h' }
     );
 
     return res.status(200).json({

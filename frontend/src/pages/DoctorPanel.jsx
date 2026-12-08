@@ -9,7 +9,7 @@ import {
 import {
   APPOINTMENT_STATUSES,
   NEXT_DOCTOR_ACTION,
-  formatDisplayDate,
+  formatDateDDMMYYYY,
   getStatusBadgeClass,
 } from '../utils/clinicHelpers';
 
@@ -280,7 +280,7 @@ function DoctorPanel() {
                               {appt.patientId?.phone || appt.patientId?.email || ''}
                             </div>
                           </td>
-                          <td>{formatDisplayDate(appt.date)}</td>
+                          <td>{formatDateDDMMYYYY(appt.date)}</td>
                           <td>{appt.timeSlot}</td>
                           <td>
                             <span className="slot-chip">{appt.visitType}</span>

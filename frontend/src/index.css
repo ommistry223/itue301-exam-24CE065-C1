@@ -364,6 +364,77 @@ button {
   color: var(--color-error);
 }
 
+.status-pill-grey {
+  background-color: #f1f5f9;
+  color: #475569;
+}
+
+.booking-layout {
+  display: grid;
+  grid-template-columns: 1.35fr 0.9fr;
+  gap: 24px;
+  align-items: start;
+}
+
+.appointment-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.appointment-card {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.appointment-card-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.appointment-doctor {
+  margin: 4px 0 0;
+  font-size: 1.08rem;
+  font-weight: 700;
+}
+
+.appointment-badges {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.video-tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background-color: #ede9fe;
+  color: #6d28d9;
+  border: 1px solid #ddd6fe;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.appointment-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-bg);
+}
+
+.appointment-card-actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
 .status-rows {
   display: grid;
   gap: 10px;
@@ -997,7 +1068,9 @@ button {
   .schedule-banner,
   .auth-layout,
   .filter-grid,
-  .stats-grid {
+  .stats-grid,
+  .booking-layout,
+  .appointment-grid {
     grid-template-columns: 1fr;
   }
 

@@ -3,8 +3,8 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useAuth } from '../hooks/useAuth';
 
 /**
- * Patient registration page. Registers the patient and signs them into
- * the Patient Dashboard automatically.
+ * Patient registration page (/register).
+ * Registers a patient account and signs in to /my-appointments.
  */
 function RegisterPage() {
   const { registerPatient } = useAuth();
@@ -30,7 +30,7 @@ function RegisterPage() {
     setError('');
     try {
       await registerPatient(formData);
-      navigate('/patient', { replace: true });
+      navigate('/my-appointments', { replace: true });
     } catch (err) {
       setError(err.message || 'Unable to register patient account.');
     } finally {
@@ -62,7 +62,7 @@ function RegisterPage() {
               Patient Registration
             </h2>
             <p className="muted-small" style={{ marginBottom: '20px' }}>
-              All fields marked below create a standard patient account.
+              Enter your details below (10-digit phone number required if provided).
             </p>
 
             <form onSubmit={handleSubmit} className="auth-form">
@@ -100,16 +100,19 @@ function RegisterPage() {
 
               <div className="form-group">
                 <label htmlFor="reg-phone" className="form-label">
-                  Phone Number
+                  Phone Number (10 digits)
                 </label>
                 <input
                   id="reg-phone"
                   name="phone"
                   type="tel"
+                  pattern="\d{10}"
+                  title="Enter a 10-digit phone number"
                   className="form-input"
                   placeholder="9876543210"
                   value={formData.phone}
                   onChange={handleChange}
+                  required
                 />
               </div>
 
@@ -147,7 +150,7 @@ function RegisterPage() {
 
             <p className="auth-footer-text">
               Already registered?{' '}
-              <Link to="/login" className="text-link">
+              <Link to="/" className="text-link">
                 Sign in here
               </Link>
             </p>

@@ -5,6 +5,7 @@ import {
   VISIT_TYPES,
   calculateVisitFee,
   getTodayDateString,
+  isTimeSlotPast,
 } from '../utils/clinicHelpers';
 
 /**
@@ -152,19 +153,25 @@ function BookAppointmentModal({ doctor, token, onClose, onBooked }) {
             <div className="slot-picker-grid">
               {TIME_SLOTS.map((slot) => {
                 const isTaken = bookedSlots.includes(slot);
-                const isSelected = timeSlot === slot;
+                const isPast = isTimeSlotPast(date, slot);
+                const isDisabled = isTaken || isPast;
+                const isSelected = !isDisabled && timeSlot === slot;
                 return (
                   <button
                     key={slot}
                     type="button"
-                    disabled={isTaken}
+                    disabled={isDisabled}
                     className={`slot-btn ${isSelected ? 'slot-btn-active' : ''} ${
-                      isTaken ? 'slot-btn-taken' : ''
+                      isDisabled ? 'slot-btn-taken' : ''
                     }`}
                     onClick={() => setTimeSlot(slot)}
                   >
                     <span>{slot}</span>
-                    {isTaken && <span className="slot-taken-tag">Booked</span>}
+                    {isPast ? (
+                      <span className="slot-taken-tag">Passed</span>
+                    ) : isTaken ? (
+                      <span className="slot-taken-tag">Booked</span>
+                    ) : null}
                   </button>
                 );
               })}

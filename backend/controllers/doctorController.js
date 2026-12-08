@@ -47,7 +47,10 @@ async function getDoctors(req, res, next) {
       }
     }
 
-    const cacheKey = `doctors:spec=${specKey}:avail=${availKey}`;
+    const cacheKey =
+      specKey === 'all' && availKey === 'all'
+        ? 'doctors:all'
+        : `doctors:spec=${specKey}:avail=${availKey}`;
     const cachedDoctors = appCache.get(cacheKey);
 
     if (cachedDoctors !== undefined) {

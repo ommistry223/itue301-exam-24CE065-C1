@@ -44,6 +44,8 @@ function DoctorDirectory({ onBookingSuccess }) {
 
   useEffect(() => {
     loadDoctors();
+    window.addEventListener('focus', loadDoctors);
+    return () => window.removeEventListener('focus', loadDoctors);
   }, [loadDoctors]);
 
   const specializations = useMemo(() => {
@@ -65,7 +67,7 @@ function DoctorDirectory({ onBookingSuccess }) {
 
   function handleBookClick(doctor) {
     if (!isAuthenticated) {
-      navigate('/login');
+      navigate('/');
       return;
     }
     if (isDoctor) {
@@ -73,8 +75,12 @@ function DoctorDirectory({ onBookingSuccess }) {
       return;
     }
     if (isPatient) {
-      setBookingBanner('');
-      setSelectedDoctor(doctor);
+      if (onBookingSuccess) {
+        setBookingBanner('');
+        setSelectedDoctor(doctor);
+      } else {
+        navigate(`/book?doctorId=${doctor._id}`);
+      }
     }
   }
 

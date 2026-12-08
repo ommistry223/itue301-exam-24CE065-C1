@@ -64,17 +64,10 @@ async function bookAppointment(req, res, next) {
     const appointmentDate = req.normalizedAppointmentDate;
 
     const doctor = await Doctor.findById(doctorId);
-    if (!doctor) {
-      return res.status(404).json({
-        success: false,
-        message: 'Doctor not found.',
-      });
-    }
-
-    if (!doctor.isAvailable) {
+    if (!doctor || !doctor.isAvailable) {
       return res.status(400).json({
         success: false,
-        message: 'Selected doctor is currently unavailable for appointments.',
+        message: 'Doctor does not exist or is currently unavailable for appointments.',
       });
     }
 
@@ -137,14 +130,14 @@ async function getMyAppointments(req, res, next) {
     if (!extraFilters) return;
 
     const appointments = await Appointment.find({
-      patientId: req.user._id,
+      patientId: req.user.id,
       ...extraFilters,
     })
       .populate(
         'doctorId',
         'name specialization qualification experience consultationFee isAvailable'
       )
-      .sort({ date: 1, timeSlot: 1 });
+      .sort({ date: -1, createdAt: -1 });
 
     return res.status(200).json({
       success: true,
