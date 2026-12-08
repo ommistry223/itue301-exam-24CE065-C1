@@ -1,10 +1,18 @@
-import { Link } from 'react-router-dom';
+import { Link, NavLink, useNavigate } from 'react-router-dom';
+import { useAuth } from '../hooks/useAuth';
 
 /**
- * Top navigation bar for MediSlot.
- * Navigation targets are wired through React Router for upcoming phases.
+ * Role-aware navigation bar for guests, patients, and doctors.
  */
 function Navbar() {
+  const { isAuthenticated, isDoctor, isPatient, user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  function handleLogout() {
+    logout();
+    navigate('/login');
+  }
+
   return (
     <header className="navbar">
       <div className="container navbar-inner">
@@ -28,27 +36,70 @@ function Navbar() {
         </Link>
 
         <nav className="nav-links" aria-label="Primary navigation">
-          <Link to="/" className="nav-link">
+          <NavLink
+            to="/"
+            end
+            className={({ isActive }) =>
+              `nav-link ${isActive ? 'nav-link-active' : ''}`
+            }
+          >
             Home
-          </Link>
-          <Link to="/doctors" className="nav-link">
+          </NavLink>
+          <NavLink
+            to="/doctors"
+            className={({ isActive }) =>
+              `nav-link ${isActive ? 'nav-link-active' : ''}`
+            }
+          >
             Doctors
-          </Link>
-          <Link to="/appointments" className="nav-link">
-            My Appointments
-          </Link>
-          <Link to="/doctor-portal" className="nav-link">
-            Doctor Portal
-          </Link>
+          </NavLink>
+          {isPatient && (
+            <NavLink
+              to="/patient"
+              className={({ isActive }) =>
+                `nav-link ${isActive ? 'nav-link-active' : ''}`
+              }
+            >
+              My Dashboard
+            </NavLink>
+          )}
+          {isDoctor && (
+            <NavLink
+              to="/doctor"
+              className={({ isActive }) =>
+                `nav-link ${isActive ? 'nav-link-active' : ''}`
+              }
+            >
+              Doctor Panel
+            </NavLink>
+          )}
         </nav>
 
         <div className="nav-actions">
-          <Link to="/login" className="btn btn-secondary">
-            Sign In
-          </Link>
-          <Link to="/register" className="btn btn-primary">
-            Register
-          </Link>
+          {isAuthenticated ? (
+            <>
+              <span className="user-pill">
+                <span className="user-role-tag">{user.role}</span>
+                <span>{user.name}</span>
+              </span>
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="btn btn-secondary"
+              >
+                Logout
+              </button>
+            </>
+          ) : (
+            <>
+              <Link to="/login" className="btn btn-secondary">
+                Sign In
+              </Link>
+              <Link to="/register" className="btn btn-primary">
+                Register
+              </Link>
+            </>
+          )}
         </div>
       </div>
     </header>

@@ -208,10 +208,11 @@
                   "pm.test('Status code is 200', function () {",
                   "  pm.response.to.have.status(200);",
                   "});",
-                  "pm.test('Returns array of doctors and saves first available doctorId', function () {",
+                  "pm.test('Returns array of doctors with X-Cache header and saves first available doctorId', function () {",
                   "  const json = pm.response.json();",
                   "  pm.expect(json.success).to.eql(true);",
                   "  pm.expect(json.data).to.be.an('array');",
+                  "  pm.expect(pm.response.headers.get('X-Cache')).to.be.oneOf(['HIT', 'MISS']);",
                   "  const availableDoc = json.data.find((d) => d.isAvailable) || json.data[0];",
                   "  if (availableDoc) {",
                   "    pm.collectionVariables.set('doctorId', availableDoc._id);",
@@ -395,6 +396,86 @@
                   "key": "visitType",
                   "value": "video",
                   "disabled": true
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get Doctor Assigned Appointments",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns assigned appointments list for logged-in doctor', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{doctorToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/doctor",
+              "host": ["{{baseUrl}}"],
+              "path": ["appointments", "doctor"]
+            }
+          }
+        },
+        {
+          "name": "Get Booked Slots for Doctor & Date",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status code is 200', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Returns bookedSlots array', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.success).to.eql(true);",
+                  "  pm.expect(json.data.bookedSlots).to.be.an('array');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/appointments/slots?doctorId={{doctorId}}&date=2026-12-15",
+              "host": ["{{baseUrl}}"],
+              "path": ["appointments", "slots"],
+              "query": [
+                {
+                  "key": "doctorId",
+                  "value": "{{doctorId}}"
+                },
+                {
+                  "key": "date",
+                  "value": "2026-12-15"
                 }
               ]
             }

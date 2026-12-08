@@ -1,71 +1,64 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { fetchApiHealth } from '../services/api';
-
-const MORNING_SLOTS = [
-  '09:00',
-  '09:30',
-  '10:00',
-  '10:30',
-  '11:00',
-  '11:30',
-  '12:00',
-  '12:30',
-];
+import { fetchApiHealth, fetchDoctorsApi } from '../services/api';
+import { useAuth } from '../hooks/useAuth';
+import { TIME_SLOTS, calculateVisitFee } from '../utils/clinicHelpers';
 
 /**
- * Phase 1 landing page placeholder introducing MediSlot's design direction
- * and live backend connectivity status without hardcoded mock clinic data.
+ * MediSlot Healthcare Landing Page connected to live backend health and
+ * MongoDB doctor directory data (no hardcoded fake appointments).
  */
 function LandingPage() {
-  const [healthState, setHealthState] = useState({
+  const { isAuthenticated, isDoctor, isPatient } = useAuth();
+  const [health, setHealth] = useState({
     loading: true,
-    reachable: false,
-    database: 'unknown',
-    message: 'Checking backend API...',
+    online: false,
+    database: 'checking',
+    message: 'Checking API...',
   });
+  const [doctors, setDoctors] = useState([]);
 
   useEffect(() => {
-    let isMounted = true;
+    let active = true;
 
-    async function checkBackend() {
+    async function loadOverview() {
       try {
-        const data = await fetchApiHealth();
-        if (!isMounted) return;
-        setHealthState({
+        const [healthRes, doctorsRes] = await Promise.all([
+          fetchApiHealth(),
+          fetchDoctorsApi(),
+        ]);
+        if (!active) return;
+        setHealth({
           loading: false,
-          reachable: Boolean(data.success),
-          database: data.database || 'disconnected',
-          message: data.message || 'MediSlot API is running',
+          online: Boolean(healthRes.success),
+          database: healthRes.database || 'disconnected',
+          message: healthRes.message || 'MediSlot API is running',
         });
+        setDoctors(doctorsRes.data || []);
       } catch {
-        if (!isMounted) return;
-        setHealthState({
+        if (!active) return;
+        setHealth({
           loading: false,
-          reachable: false,
+          online: false,
           database: 'unavailable',
-          message: 'Backend server is offline',
+          message: 'Backend API offline',
         });
       }
     }
 
-    checkBackend();
-
+    loadOverview();
     return () => {
-      isMounted = false;
+      active = false;
     };
   }, []);
 
-  const apiPillClass = healthState.loading
-    ? 'status-pill status-pill-warning'
-    : healthState.reachable
-      ? 'status-pill status-pill-success'
-      : 'status-pill status-pill-error';
+  const availableDoctorsCount = doctors.filter((d) => d.isAvailable).length;
 
-  const dbPillClass =
-    healthState.database === 'connected'
-      ? 'status-pill status-pill-success'
-      : 'status-pill status-pill-warning';
+  const primaryAction = isDoctor
+    ? { to: '/doctor', label: 'Open Doctor Panel' }
+    : isPatient
+      ? { to: '/patient', label: 'Open Patient Dashboard' }
+      : { to: '/doctors', label: 'Browse Specialists' };
 
   return (
     <>
@@ -74,30 +67,44 @@ function LandingPage() {
           <div>
             <span className="badge">Multi-Speciality Clinic Platform</span>
             <h1 className="hero-title">
-              Streamlined Clinic Scheduling for Patients and Doctors
+              Book Clinic &amp; Video Consultations in Minutes
             </h1>
             <p className="hero-subtitle">
-              MediSlot brings online specialist discovery, slot-protected
-              appointment booking, and structured consultation workflows into one
-              clean healthcare workspace.
+              MediSlot connects patients with verified clinic specialists,
+              protects every morning slot against double booking, and gives
+              doctors real-time visit status control.
             </p>
             <div className="hero-actions">
-              <Link to="/doctors" className="btn btn-primary">
-                Explore Doctors
+              <Link to={primaryAction.to} className="btn btn-primary">
+                {primaryAction.label}
               </Link>
-              <Link to="/login" className="btn btn-secondary">
-                Sign In to Portal
-              </Link>
+              {!isAuthenticated ? (
+                <Link to="/register" className="btn btn-secondary">
+                  Create Patient Account
+                </Link>
+              ) : (
+                <Link to="/doctors" className="btn btn-secondary">
+                  View All Doctors
+                </Link>
+              )}
             </div>
           </div>
 
-          <aside className="card status-card" aria-label="System foundation status">
+          <aside className="card status-card" aria-label="Live clinic status">
             <div className="status-card-header">
-              <h2 className="status-card-title">Platform Foundation Status</h2>
-              <span className={apiPillClass}>
-                {healthState.loading
+              <h2 className="status-card-title">Live Clinic Snapshot</h2>
+              <span
+                className={`status-pill ${
+                  health.loading
+                    ? 'status-pill-warning'
+                    : health.online
+                      ? 'status-pill-success'
+                      : 'status-pill-error'
+                }`}
+              >
+                {health.loading
                   ? 'Checking'
-                  : healthState.reachable
+                  : health.online
                     ? 'API Online'
                     : 'API Offline'}
               </span>
@@ -105,16 +112,30 @@ function LandingPage() {
 
             <div className="status-rows">
               <div className="status-row">
-                <span className="status-label">Frontend Client</span>
-                <span className="status-value">React + Vite Ready</span>
-              </div>
-              <div className="status-row">
-                <span className="status-label">Backend Service</span>
-                <span className="status-value">{healthState.message}</span>
-              </div>
-              <div className="status-row">
                 <span className="status-label">MongoDB Atlas</span>
-                <span className={dbPillClass}>{healthState.database}</span>
+                <span
+                  className={`status-pill ${
+                    health.database === 'connected'
+                      ? 'status-pill-success'
+                      : 'status-pill-warning'
+                  }`}
+                >
+                  {health.database}
+                </span>
+              </div>
+              <div className="status-row">
+                <span className="status-label">Clinic Specialists</span>
+                <span className="status-value">{doctors.length} registered</span>
+              </div>
+              <div className="status-row">
+                <span className="status-label">Available Today</span>
+                <span className="status-value">
+                  {availableDoctorsCount} accepting bookings
+                </span>
+              </div>
+              <div className="status-row">
+                <span className="status-label">Morning Windows</span>
+                <span className="status-value">09:00 &ndash; 12:30</span>
               </div>
             </div>
           </aside>
@@ -123,95 +144,121 @@ function LandingPage() {
 
       <section className="section">
         <div className="container">
+          <div className="section-header-row">
+            <div>
+              <h2 className="section-title">Clinic Specialists</h2>
+              <p className="section-description">
+                Live specialist directory served from MongoDB with cached API
+                responses.
+              </p>
+            </div>
+            <Link to="/doctors" className="btn btn-secondary">
+              Explore Directory
+            </Link>
+          </div>
+
+          {doctors.length > 0 ? (
+            <div className="doctor-grid">
+              {doctors.map((doctor) => (
+                <article key={doctor._id} className="card doctor-card">
+                  <div className="doctor-card-top">
+                    <div>
+                      <span className="badge">{doctor.specialization}</span>
+                      <h3 className="doctor-name">{doctor.name}</h3>
+                      <p className="muted-small">{doctor.qualification}</p>
+                    </div>
+                    <span
+                      className={`status-pill ${
+                        doctor.isAvailable
+                          ? 'status-pill-success'
+                          : 'status-pill-error'
+                      }`}
+                    >
+                      {doctor.isAvailable ? 'Available' : 'Unavailable'}
+                    </span>
+                  </div>
+
+                  <div className="doctor-metrics">
+                    <div className="metric-item">
+                      <span className="metric-label">Experience</span>
+                      <span className="metric-value">{doctor.experience} yrs</span>
+                    </div>
+                    <div className="metric-item">
+                      <span className="metric-label">In-Person</span>
+                      <span className="metric-value">
+                        &#8377;{doctor.consultationFee}
+                      </span>
+                    </div>
+                    <div className="metric-item">
+                      <span className="metric-label">Video (80%)</span>
+                      <span className="metric-value">
+                        &#8377;{calculateVisitFee(doctor.consultationFee, 'video')}
+                      </span>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="card empty-state">
+              <p className="card-text">
+                {health.loading
+                  ? 'Loading specialist list from MediSlot API...'
+                  : 'Connect the backend server to view live clinic specialists.'}
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+
+      <section className="section section-muted">
+        <div className="container">
           <div className="section-header">
-            <h2 className="section-title">Designed for Real Clinic Workflows</h2>
+            <h2 className="section-title">How MediSlot Works</h2>
             <p className="section-description">
-              Built with clean separation between patient booking, doctor
-              consultation management, and fast API delivery.
+              Structured workflows for both patient booking and doctor visit
+              management.
             </p>
           </div>
 
           <div className="feature-grid">
             <article className="card">
-              <div className="feature-icon" aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <rect x="3" y="4" width="18" height="18" rx="2" />
-                  <line x1="16" y1="2" x2="16" y2="6" />
-                  <line x1="8" y1="2" x2="8" y2="6" />
-                  <line x1="3" y1="10" x2="21" y2="10" />
-                </svg>
-              </div>
-              <h3 className="card-title">Patient Booking</h3>
+              <div className="step-number">01</div>
+              <h3 className="card-title">Search &amp; Compare Doctors</h3>
               <p className="card-text">
-                Register securely, browse available clinic specialists, choose
-                in-person or video visits, and manage personal appointments.
+                Filter specialists by medical field or live availability before
+                picking your preferred morning slot.
               </p>
             </article>
 
             <article className="card">
-              <div className="feature-icon" aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <path d="M22 12h-4l-3 9L9 3l-3 9H2" />
-                </svg>
-              </div>
-              <h3 className="card-title">Doctor Workspace</h3>
+              <div className="step-number">02</div>
+              <h3 className="card-title">In-Person or Video Visit</h3>
               <p className="card-text">
-                Dedicated doctor access to toggle availability and advance
-                appointments from booked through consultation completion.
+                Book an in-clinic visit at standard consultation fee or choose a
+                video visit at 80% of the doctor&rsquo;s fee.
               </p>
             </article>
 
             <article className="card">
-              <div className="feature-icon" aria-hidden="true">
-                <svg
-                  width="20"
-                  height="20"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <circle cx="12" cy="12" r="10" />
-                  <polyline points="12 6 12 12 16 14" />
-                </svg>
-              </div>
-              <h3 className="card-title">Slot Integrity</h3>
+              <div className="step-number">03</div>
+              <h3 className="card-title">Live Visit Progression</h3>
               <p className="card-text">
-                Prevents double bookings per doctor, date, and time slot while
-                automatically freeing cancelled slots for other patients.
+                Doctors track patients smoothly from booked through checked-in,
+                in-consultation, and completed statuses.
               </p>
             </article>
           </div>
 
           <div className="schedule-banner">
             <div className="card">
-              <h3 className="card-title">Standard Morning Consultation Slots</h3>
+              <h3 className="card-title">Morning Consultation Slots</h3>
               <p className="card-text">
-                Fixed 30-minute clinic intervals prepared for upcoming booking
-                validation.
+                30-minute protected intervals with automatic slot release when an
+                appointment is cancelled.
               </p>
               <div className="slot-list">
-                {MORNING_SLOTS.map((slot) => (
+                {TIME_SLOTS.map((slot) => (
                   <span key={slot} className="slot-chip">
                     {slot}
                   </span>
@@ -220,15 +267,18 @@ function LandingPage() {
             </div>
 
             <div className="card">
-              <h3 className="card-title">Supported Visit Modes</h3>
+              <h3 className="card-title">Role-Based Clinic Portals</h3>
               <p className="card-text">
-                Patients will be able to select between standard clinic visits
-                and discounted video consultations (80% of the specialist fee,
-                rounded to the nearest rupee).
+                Patients manage personal appointments and cancellations, while
+                doctors control availability and consultation status.
               </p>
-              <div className="slot-list">
-                <span className="slot-chip">In-Person Visit (100% Fee)</span>
-                <span className="slot-chip">Video Consultation (80% Fee)</span>
+              <div className="hero-actions" style={{ marginTop: '14px' }}>
+                <Link to="/login" className="btn btn-primary btn-sm">
+                  Patient &amp; Doctor Login
+                </Link>
+                <Link to="/register" className="btn btn-secondary btn-sm">
+                  New Patient Registration
+                </Link>
               </div>
             </div>
           </div>

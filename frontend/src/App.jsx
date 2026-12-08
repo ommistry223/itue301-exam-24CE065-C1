@@ -1,74 +1,71 @@
-import { Route, Routes } from 'react-router-dom';
+import { Suspense, lazy } from 'react';
+import { Link, Route, Routes } from 'react-router-dom';
 import Navbar from './components/Navbar';
 import Footer from './components/Footer';
+import ProtectedRoute from './components/ProtectedRoute';
+import LoadingSpinner from './components/LoadingSpinner';
 import LandingPage from './pages/LandingPage';
-import PlaceholderPage from './pages/PlaceholderPage';
+
+// Lazy-loaded pages (DoctorPanel emits its own separate production chunk)
+const DoctorsPage = lazy(() => import('./pages/DoctorsPage'));
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const PatientDashboard = lazy(() => import('./pages/PatientDashboard'));
+const DoctorPanel = lazy(() => import('./pages/DoctorPanel'));
 
 /**
- * Root application layout and Phase 1 route configuration.
+ * Root MediSlot application shell with React.lazy + Suspense and role-protected routes.
  */
 function App() {
   return (
     <div className="app-shell">
       <Navbar />
       <main className="app-main">
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route
-            path="/doctors"
-            element={
-              <PlaceholderPage
-                title="Doctors Directory"
-                description="Doctor listings, consultation fees, and cached availability will be implemented in the next phase."
-              />
-            }
-          />
-          <Route
-            path="/appointments"
-            element={
-              <PlaceholderPage
-                title="My Appointments"
-                description="Patient appointment booking, filtering, and cancellation will be added after backend models and authentication are ready."
-              />
-            }
-          />
-          <Route
-            path="/doctor-portal"
-            element={
-              <PlaceholderPage
-                title="Doctor Portal"
-                description="Doctor availability controls and appointment status transitions will be implemented in the doctor workflow phase."
-              />
-            }
-          />
-          <Route
-            path="/login"
-            element={
-              <PlaceholderPage
-                title="Sign In"
-                description="JWT-based patient and doctor authentication will be added in the authentication phase."
-              />
-            }
-          />
-          <Route
-            path="/register"
-            element={
-              <PlaceholderPage
-                title="Patient Registration"
-                description="Patient account creation with secure password hashing will be added in the authentication phase."
-              />
-            }
-          />
-          <Route
-            path="*"
-            element={
-              <PlaceholderPage
-                title="Page Not Found"
-                description="The requested route does not exist yet in this Phase 1 foundation."
-              />
-            }
-          />
-        </Routes>
+        <Suspense fallback={<LoadingSpinner />}>
+          <Routes>
+            <Route path="/" element={<LandingPage />} />
+            <Route path="/doctors" element={<DoctorsPage />} />
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/register" element={<RegisterPage />} />
+            <Route
+              path="/patient"
+              element={
+                <ProtectedRoute allowedRoles={['patient']}>
+                  <PatientDashboard />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="/doctor"
+              element={
+                <ProtectedRoute allowedRoles={['doctor']}>
+                  <DoctorPanel />
+                </ProtectedRoute>
+              }
+            />
+            <Route
+              path="*"
+              element={
+                <section className="section">
+                  <div className="container">
+                    <div className="card placeholder-box">
+                      <span className="badge">404</span>
+                      <h1 className="section-title" style={{ marginTop: '14px' }}>
+                        Page Not Found
+                      </h1>
+                      <p className="card-text" style={{ marginBottom: '20px' }}>
+                        The requested MediSlot page does not exist.
+                      </p>
+                      <Link to="/" className="btn btn-primary">
+                        Return Home
+                      </Link>
+                    </div>
+                  </div>
+                </section>
+              }
+            />
+          </Routes>
+        </Suspense>
       </main>
       <Footer />
     </div>

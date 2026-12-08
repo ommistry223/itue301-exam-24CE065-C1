@@ -2,9 +2,11 @@ const crypto = require('crypto');
 const mongoose = require('mongoose');
 const Appointment = require('../models/Appointment');
 const Doctor = require('../models/Doctor');
+const appointmentEmitter = require('../events/appointmentEvents');
 const {
   ALLOWED_VISIT_TYPES,
   APPOINTMENT_STATUSES,
+  ACTIVE_APPOINTMENT_STATUSES,
   ALLOWED_STATUS_TRANSITIONS,
 } = require('../utils/appointmentConstants');
 
@@ -18,10 +20,43 @@ function generateAppointmentNumber(dateObj) {
 }
 
 /**
+ * Builds validated status and visitType query filters for appointment lists.
+ */
+function buildAppointmentFilters(query, res) {
+  const filter = {};
+  const { status, visitType } = query;
+
+  if (status && String(status).trim() !== '') {
+    const normalizedStatus = String(status).trim();
+    if (!APPOINTMENT_STATUSES.includes(normalizedStatus)) {
+      res.status(400).json({
+        success: false,
+        message: `Invalid status filter. Allowed values: ${APPOINTMENT_STATUSES.join(', ')}`,
+      });
+      return null;
+    }
+    filter.status = normalizedStatus;
+  }
+
+  if (visitType && String(visitType).trim() !== '') {
+    const normalizedVisitType = String(visitType).trim();
+    if (!ALLOWED_VISIT_TYPES.includes(normalizedVisitType)) {
+      res.status(400).json({
+        success: false,
+        message: `Invalid visitType filter. Allowed values: ${ALLOWED_VISIT_TYPES.join(', ')}`,
+      });
+      return null;
+    }
+    filter.visitType = normalizedVisitType;
+  }
+
+  return filter;
+}
+
+/**
  * POST /api/v1/appointments
- * Books a new appointment for an authenticated patient.
- * Server computes fee and relies on MongoDB's partial unique index to block
- * concurrent double bookings atomically.
+ * Books a new appointment for an authenticated patient and emits an
+ * asynchronous reminder event.
  */
 async function bookAppointment(req, res, next) {
   try {
@@ -65,6 +100,17 @@ async function bookAppointment(req, res, next) {
       'name specialization qualification experience consultationFee isAvailable'
     );
 
+    // Trigger asynchronous SMS reminder without delaying HTTP 201 response
+    appointmentEmitter.emit('appointment-booked', {
+      appointmentNo: appointment.appointmentNo,
+      patientName: req.user.name,
+      patientPhone: req.user.phone,
+      doctorName: doctor.name,
+      date: appointment.date,
+      timeSlot: appointment.timeSlot,
+      visitType: appointment.visitType,
+    });
+
     return res.status(201).json({
       success: true,
       message: 'Appointment booked successfully',
@@ -83,37 +129,17 @@ async function bookAppointment(req, res, next) {
 
 /**
  * GET /api/v1/appointments/my
- * Lists appointments belonging to the authenticated patient with optional
- * status and visitType filters.
+ * Lists appointments belonging to the authenticated patient.
  */
 async function getMyAppointments(req, res, next) {
   try {
-    const filter = { patientId: req.user._id };
-    const { status, visitType } = req.query;
+    const extraFilters = buildAppointmentFilters(req.query, res);
+    if (!extraFilters) return;
 
-    if (status && String(status).trim() !== '') {
-      const normalizedStatus = String(status).trim();
-      if (!APPOINTMENT_STATUSES.includes(normalizedStatus)) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid status filter. Allowed values: ${APPOINTMENT_STATUSES.join(', ')}`,
-        });
-      }
-      filter.status = normalizedStatus;
-    }
-
-    if (visitType && String(visitType).trim() !== '') {
-      const normalizedVisitType = String(visitType).trim();
-      if (!ALLOWED_VISIT_TYPES.includes(normalizedVisitType)) {
-        return res.status(400).json({
-          success: false,
-          message: `Invalid visitType filter. Allowed values: ${ALLOWED_VISIT_TYPES.join(', ')}`,
-        });
-      }
-      filter.visitType = normalizedVisitType;
-    }
-
-    const appointments = await Appointment.find(filter)
+    const appointments = await Appointment.find({
+      patientId: req.user._id,
+      ...extraFilters,
+    })
       .populate(
         'doctorId',
         'name specialization qualification experience consultationFee isAvailable'
@@ -131,9 +157,98 @@ async function getMyAppointments(req, res, next) {
 }
 
 /**
+ * GET /api/v1/appointments/doctor
+ * Lists appointments assigned to the authenticated doctor.
+ */
+async function getDoctorAppointments(req, res, next) {
+  try {
+    const doctor = await Doctor.findOne({ userId: req.user._id });
+    if (!doctor) {
+      return res.status(404).json({
+        success: false,
+        message: 'Doctor profile not found for this account.',
+      });
+    }
+
+    const extraFilters = buildAppointmentFilters(req.query, res);
+    if (!extraFilters) return;
+
+    const appointments = await Appointment.find({
+      doctorId: doctor._id,
+      ...extraFilters,
+    })
+      .populate('patientId', 'name email phone')
+      .populate('doctorId', 'name specialization consultationFee isAvailable')
+      .sort({ date: 1, timeSlot: 1 });
+
+    return res.status(200).json({
+      success: true,
+      message: 'Doctor appointments fetched successfully',
+      data: appointments,
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
+ * GET /api/v1/appointments/slots?doctorId=...&date=YYYY-MM-DD
+ * Returns already booked time slots for a doctor and date without exposing
+ * any patient details.
+ */
+async function getBookedSlots(req, res, next) {
+  try {
+    const { doctorId, date } = req.query;
+
+    if (!doctorId || !date) {
+      return res.status(400).json({
+        success: false,
+        message: 'doctorId and date query parameters are required.',
+      });
+    }
+
+    if (!mongoose.Types.ObjectId.isValid(doctorId)) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid doctorId format.',
+      });
+    }
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(String(date).trim())) {
+      return res.status(400).json({
+        success: false,
+        message: 'Invalid date. Please use YYYY-MM-DD format.',
+      });
+    }
+
+    const normalizedDate = new Date(`${String(date).trim()}T00:00:00.000Z`);
+    const activeAppointments = await Appointment.find({
+      doctorId,
+      date: normalizedDate,
+      status: { $in: ACTIVE_APPOINTMENT_STATUSES },
+    })
+      .select('timeSlot')
+      .lean();
+
+    const bookedSlots = activeAppointments.map((item) => item.timeSlot);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Booked slots fetched successfully',
+      data: {
+        doctorId,
+        date: String(date).trim(),
+        bookedSlots,
+      },
+    });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+/**
  * PATCH /api/v1/appointments/:id/cancel
- * Cancels a booked appointment owned by the authenticated patient,
- * releasing the slot for future bookings while keeping the record.
+ * Cancels a booked appointment owned by the authenticated patient.
  */
 async function cancelAppointment(req, res, next) {
   try {
@@ -266,6 +381,8 @@ async function updateAppointmentStatus(req, res, next) {
 module.exports = {
   bookAppointment,
   getMyAppointments,
+  getDoctorAppointments,
+  getBookedSlots,
   cancelAppointment,
   updateAppointmentStatus,
 };

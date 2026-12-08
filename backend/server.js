@@ -12,6 +12,9 @@ const doctorRoutes = require('./routes/doctorRoutes');
 const appointmentRoutes = require('./routes/appointmentRoutes');
 const { notFoundHandler, errorHandler } = require('./middleware/errorMiddleware');
 
+// Register EventEmitter listeners for asynchronous appointment reminders
+require('./listeners/appointmentReminderListener');
+
 // Load environment variables from backend/.env if present
 dotenv.config();
 
@@ -24,6 +27,7 @@ app.use(
   cors({
     origin: CLIENT_URL,
     credentials: true,
+    exposedHeaders: ['X-Cache'],
   })
 );
 app.use(express.json());
