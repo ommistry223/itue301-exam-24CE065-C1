@@ -1,0 +1,81 @@
+const mongoose = require('mongoose');
+const {
+  ALLOWED_TIME_SLOTS,
+  ALLOWED_VISIT_TYPES,
+  APPOINTMENT_STATUSES,
+  ACTIVE_APPOINTMENT_STATUSES,
+} = require('../utils/appointmentConstants');
+
+const appointmentSchema = new mongoose.Schema(
+  {
+    appointmentNo: {
+      type: String,
+      required: [true, 'Appointment number is required'],
+      unique: true,
+      trim: true,
+    },
+    patientId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'User',
+      required: [true, 'Patient ID is required'],
+    },
+    doctorId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: 'Doctor',
+      required: [true, 'Doctor ID is required'],
+    },
+    date: {
+      type: Date,
+      required: [true, 'Appointment date is required'],
+    },
+    timeSlot: {
+      type: String,
+      required: [true, 'Time slot is required'],
+      enum: {
+        values: ALLOWED_TIME_SLOTS,
+        message: `Time slot must be one of: ${ALLOWED_TIME_SLOTS.join(', ')}`,
+      },
+    },
+    visitType: {
+      type: String,
+      required: [true, 'Visit type is required'],
+      enum: {
+        values: ALLOWED_VISIT_TYPES,
+        message: 'Visit type must be in-person or video',
+      },
+    },
+    fee: {
+      type: Number,
+      required: [true, 'Appointment fee is required'],
+      min: [0, 'Fee cannot be negative'],
+    },
+    status: {
+      type: String,
+      enum: {
+        values: APPOINTMENT_STATUSES,
+        message: 'Invalid appointment status',
+      },
+      default: 'booked',
+    },
+  },
+  {
+    timestamps: true,
+  }
+);
+
+/**
+ * Partial unique index prevents two concurrent requests from booking the same
+ * doctor, date, and timeSlot while still allowing cancelled appointments to
+ * release the slot for another booking.
+ */
+appointmentSchema.index(
+  { doctorId: 1, date: 1, timeSlot: 1 },
+  {
+    unique: true,
+    partialFilterExpression: {
+      status: { $in: ACTIVE_APPOINTMENT_STATUSES },
+    },
+  }
+);
+
+module.exports = mongoose.model('Appointment', appointmentSchema);
